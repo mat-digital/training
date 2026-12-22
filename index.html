@@ -144,6 +144,14 @@ details.notes .meta{margin-bottom:12px}
 .hg.sub2 .nm{padding-left:10px;font-size:13px}
 i.c.half{background:linear-gradient(135deg,var(--acc) 50%,transparent 50%);border-color:var(--acc)}
 .gbar .row span:first-child{font-size:16px}
+.plan{list-style:none;padding:0;margin:14px 0 6px}
+.plan li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px;align-items:baseline}
+.plan li.past{opacity:.45}
+.plan li.cur b{color:var(--acc)}
+.plan em{font-style:normal;display:inline-block;margin:2px 8px 2px 0;padding:2px 8px;border-radius:8px;background:var(--bg);white-space:nowrap}
+.plan li.cur em{border:1.5px solid var(--acc)}
+.plan em.dn{background:var(--acc);color:#fff}
+.card.run b{color:inherit}
 .up{background:color-mix(in srgb,var(--acc) 14%,var(--card));padding:10px 14px;border-radius:12px;font-weight:600;margin:10px 0}
 .upb{color:var(--acc)}
 .srow2.warm{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--line) 45%,transparent) 8px 16px)}
@@ -250,6 +258,7 @@ if((S.mig||0)<2){const had=S.logs.length>0;
 S.sess=S.sess||{};
 if((S.mig||0)<3){['becken','add'].forEach(id=>{const e=S.ex.find(x=>x.id==id);if(e&&!e.prep)e.prep=7});S.mig=3;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 if((S.mig||0)<4){S.ex.forEach(e=>{if(e.id.startsWith('f_'))e.rh={type:'weekdays',days:[4]};if(e.id=='pogo')e.group='Plyometrie';if(e.id=='po')e.group='Aktivierung'});S.mig=4;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+if((S.mig||0)<5){if(!S.planStart)S.planStart='2026-12-07';S.runSlots='Di/Mi, Do/Fr, Sa/So';S.mig=5;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 const openV=new Set(),openU=new Set();
 let openG=new Set();try{const o=JSON.parse(localStorage.getItem('mt-open')||'null');if(o&&o.d==key(new Date()))openG=new Set(o.g)}catch(e){}
 const saveOpen=()=>{try{localStorage.setItem('mt-open',JSON.stringify({d:key(new Date()),g:[...openG]}))}catch(e){}};
@@ -295,15 +304,23 @@ function streak(){const set=new Set([...S.logs.filter(real).map(l=>l.date),...S.
 
 const parseSlots=()=>String(S.runSlots||'').split(',').map(p=>p.split('/').map(x=>DN.findIndex(d=>d.toLowerCase()==x.trim().slice(0,2).toLowerCase())).filter(i=>i>=0)).filter(a=>a.length);
 const weekKeys=t=>{const d=parse(t);const m=addDays(t,-((d.getDay()+6)%7));return [0,1,2,3,4,5,6].map(i=>addDays(m,i))};
+const I=(n,r,w)=>({n,r,w}),DL=m=>({d:m*60});
+const PLAN=[[I(5,180,120),I(5,180,120)],[I(3,300,120),I(3,300,120)],[I(3,480,120),I(3,480,120),I(3,480,120)],[I(3,480,90),I(3,480,90),DL(15)],[I(3,600,120),I(3,600,120),DL(15)],[I(3,600,90),I(3,600,90),DL(20)],
+ [DL(20),DL(20),DL(25)],[DL(25),DL(25),DL(30)],[DL(30),DL(30),DL(35)],[DL(35),DL(35),DL(40)],[DL(40),DL(40),DL(45)],[DL(45),DL(45),DL(50)]];
+const planWeek=t=>S.planStart?Math.floor(diff(wkMon(t),S.planStart)/7)+1:0;
+function curPlan(t){const w=planWeek(t);if(w<1||w>PLAN.length)return null;const ss=PLAN[w-1],wk=weekKeys(t),done=S.runs.filter(r=>wk.includes(r.date)).length;return {w,ss,done,next:ss[done]||null}}
+const sTxt=x=>x.d?`Dauerlauf ${x.d/60} min`:`${x.n} × ${sec(x.r)} Laufen / ${sec(x.w)} Gehen`;
+const sShort=x=>x.d?`DL ${x.d/60}′`:`${x.n}×${x.r/60}′ / ${x.w%60?Math.floor(x.w/60)+':'+pad(x.w%60):x.w/60}′`;
+const sTotal=x=>x.d?x.d:x.n*x.r+(x.n-1)*x.w;
 function runStatus(t){
  if(S.runs.some(r=>r.date==t))return {txt:'Heute gelaufen. Stark.',done:true};
  const wk=weekKeys(t),rw=S.runs.filter(r=>wk.includes(r.date));
- if(rw.length>=S.runGoal)return null;
+ const cp=curPlan(t);if(rw.length>=(cp?cp.ss.length:S.runGoal))return null;
  const dow=parse(t).getDay(),slot=parseSlots().find(s=>s.includes(dow));
  if(!slot)return null;
  if(rw.some(r=>slot.includes(parse(r.date).getDay())))return null;
  const last=slot.length>1&&dow==slot[slot.length-1];
- return {txt:last?'Heute ist die letzte Chance für diesen Lauf.':'Heute ist Laufen dran.'}
+ return {txt:(last?'Heute ist die letzte Chance für diesen Lauf.':'Heute ist Laufen dran.')+(cp&&cp.next?`<br><b>Woche ${cp.w} · Einheit ${cp.done+1} von ${cp.ss.length}: ${sTxt(cp.next)}</b>`:''),plan:!!(cp&&cp.next)}
 }
 const parseTime=s=>{const p=String(s).trim().split(':').map(Number);if(p.some(isNaN)||!p.length||!String(s).trim())return 0;return p.length==3?p[0]*3600+p[1]*60+p[2]:p.length==2?p[0]*60+p[1]:p[0]*60};
 const fmtDur=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`};
@@ -408,21 +425,25 @@ function rHeute(){const t=today();
  const rs=runStatus(t),dl=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
  return `<header class="top"><div class="row"><div><p class="sub">${dl}</p><h1>Heute</h1></div><div class="streak"><b>${streak()}</b><span>Tage am Stück</span></div></div>
  <div class="prog"><div class="row"><span><b>${done}</b> von ${list.length} Übungen erledigt</span>${list.length&&done==list.length?'<span class="ok">Alles geschafft</span>':''}</div><div class="bar"><i style="width:${pct}%"></i></div></div></header>
- ${rs?`<div class="card run ${rs.done?'done':''}"><div class="row"><div><h3>Laufen</h3><p class="meta">${rs.txt}</p></div>${rs.done?'':'<button data-go="laufen">Lauf eintragen</button>'}</div></div>`:''}
+ ${rs?`<div class="card run ${rs.done?'done':''}"><div class="row"><div><h3>Laufen</h3><p class="meta">${rs.txt}</p></div>${rs.done?'':(rs.plan?'<button data-runtimer="1">Timer starten</button>':'<button data-go="laufen">Lauf eintragen</button>')}</div></div>`:''}
  ${list.length?groups(list).map(([g,es])=>{const n=es.filter(e=>doneOn(e,t)).length,fin=n==es.length,op=openG.has(g),d=dur(t+'|'+g),w=es.reduce((a,e)=>{const L=S.logs.find(l=>l.exId==e.id&&l.date==t&&real(l));return a+(L?wl(e,L):0)},0);
  return `<button class="gh2 ${fin?'fin':''}" data-grp="${esc(g)}" aria-expanded="${op}"><span class="gn">${esc(g)}</span><span class="gm">${fin?'<b class="ok">Erledigt</b>':`${n} von ${es.length}`}${d>=6e4?' · '+fmtH(d):''}${w?' · '+fmtKg(w):''}</span><span class="chev"></span><span class="gb"><i style="width:${Math.round(n/es.length*100)}%"></i></span></button>`+(op?`<div class="gbody">${es.map(e=>card(e,t)).join('')}</div>`:'')}).join(''):'<div class="card"><h3>Heute ist nichts geplant</h3><p class="meta">Neue Übungen legst du unter „Übungen“ an.</p></div>'}
  ${free.length?`<div class="free"><p class="sub">Heute frei – trotzdem eintragen:</p>${free.map(e=>`<button class="chip" data-log="${esc(e.id)}">${esc(e.name)} <span class="sub">&nbsp;· ${nextTxt(e)}</span></button>`).join('')}</div>`:''}`}
 
 function rLaufen(){const t=today(),wk=weekKeys(t),planned=new Set(parseSlots().flat());
- const rw=S.runs.filter(r=>wk.includes(r.date)),pct=Math.min(100,Math.round(rw.length/(S.runGoal||1)*100));
+ const cp=curPlan(t),goal=cp?cp.ss.length:S.runGoal,rw=S.runs.filter(r=>wk.includes(r.date)),pct=Math.min(100,Math.round(rw.length/(goal||1)*100));
  const month=t.slice(0,7),mk=S.runs.filter(r=>r.date.startsWith(month)).reduce((a,r)=>a+r.km,0);
  const sorted=S.runs.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.ts-a.ts);
  const l5=sorted.slice(0,5),pk=l5.reduce((a,r)=>a+r.km,0),ps=l5.reduce((a,r)=>a+r.secs,0);
  return `<header class="top"><h1>Laufen</h1>
- <div class="prog"><span><b>${rw.length}</b> von ${S.runGoal} Läufen diese Woche</span><div class="bar"><i style="width:${pct}%"></i></div></div>
+ <div class="prog"><span><b>${rw.length}</b> von ${goal} Läufen diese Woche</span><div class="bar"><i style="width:${pct}%"></i></div></div>
  <div class="week">${wk.map(k=>{const dow=parse(k).getDay(),km=rw.filter(r=>r.date==k).reduce((a,r)=>a+r.km,0);
   return `<div class="day ${planned.has(dow)?'plan':''} ${km?'run':''} ${k==t?'today':''}"><b>${DN[dow]}</b><span>${km?(Math.round(km*10)/10).toLocaleString('de-DE'):''}</span></div>`}).join('')}</div>
  <p class="sub" style="font-size:14px">Gestrichelt: geplante Lauftage (${esc(S.runSlots)})</p></header>
+ ${(()=>{const w=planWeek(t);if(w<1)return '';return `<div class="card"><div class="row"><h3>Trainingsplan</h3><span class="sub">${w<=PLAN.length?`Woche ${w} von ${PLAN.length}`:'abgeschlossen'}</span></div>
+ ${cp?(cp.next?`<p style="margin-top:8px">Als Nächstes, Einheit ${cp.done+1} von ${cp.ss.length}:<br><b>${sTxt(cp.next)}</b> <span class="sub">(${Math.round(sTotal(cp.next)/60)} min)</span></p><button class="acc wide" data-runtimer="1" style="margin-top:10px">Lauf mit Timer starten</button>`:'<p class="ok" style="margin-top:8px">Alle Einheiten dieser Woche geschafft.</p>'):''}
+ <ol class="plan">${PLAN.map((ss,i)=>`<li class="${i+1==w?'cur':i+1<w?'past':''}"><b>W${i+1}</b><span>${ss.map((x,j)=>`<em class="${i+1==w&&cp&&j<cp.done?'dn':''}">${sShort(x)}</em>`).join('')}</span></li>`).join('')}</ol>
+ <p class="meta">DL = Dauerlauf. Die Planwoche stellst du unter „Übungen“ → „Laufplan“ ein.</p></div>`})()}
  <form class="card" id="frun"><h3>Lauf eintragen</h3>
  <div class="grid2"><div><label for="r-date">Datum</label><input id="r-date" type="date" value="${t}" max="${t}"></div>
  <div><label for="r-km">Strecke (km)</label><input id="r-km" inputmode="decimal" placeholder="z. B. 5,2" required></div></div>
@@ -442,6 +463,7 @@ function rUebungen(){
  <div class="card"><h3>Laufplan</h3>
  <div class="grid2"><div><label for="s-goal">Läufe pro Woche</label><input id="s-goal" type="number" inputmode="numeric" min="1" max="14" value="${S.runGoal}"></div>
  <div><label for="s-slots">Lauftage</label><input id="s-slots" value="${esc(S.runSlots)}"></div></div>
+ <label for="s-pw">Diese Woche ist Planwoche</label><input id="s-pw" type="number" inputmode="numeric" min="1" max="12" value="${Math.max(1,planWeek(today()))}">
  <p class="meta">Schreibweise: „Di/Mi, Do/Fr, So“. Ein Schrägstrich heißt „einer von beiden Tagen“.</p></div>
  <div class="card note"><h3>Erinnerung aufs iPhone</h3>
  <ol><li>App „Kurzbefehle“ öffnen, unten „Automation“, dann „Neue Automation“.</li><li>„Tageszeit“ wählen, z. B. 7:30, täglich, „Sofort ausführen“.</li><li>Aktion „URL öffnen“ mit der Adresse dieser App. Oder „Mitteilung anzeigen“ mit „Training ist dran“.</li></ol>
@@ -514,7 +536,9 @@ function startTimer(e,R){stopTimer();
  const rows=R.filter(r=>parseInt(r.v)>0&&!r.ok),sets=R.filter(r=>!r.warm).length,seq=[];
  if(!rows.length)return;
  rows.forEach(r=>{const sds=e.sides?['links','rechts']:[''];sds.forEach((sd,j)=>{seq.push({l:'Bereit machen'+(sd?' · '+sd:''),n:e.prep||5,prep:true});seq.push({l:`${r.warm?'Aufwärmen':'Satz '+r.s+' von '+sets}${sd?' · '+sd:''}${r.w?' · '+r.w:''}`,n:parseInt(r.v),row:j==sds.length-1?r:null})})});
- T={seq,i:0,end:Date.now()+seq[0].n*1000,paused:false,left:0,lb:null};
+ runSeq(seq)}
+function runSeq(seq,done){stopTimer();
+ T={done,seq,i:0,end:Date.now()+seq[0].n*1000,paused:false,left:0,lb:null};
  beep(660,.05);
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>WL=w).catch(()=>{})}catch(x){}
  $('#tm').innerHTML=`<div class="timer"><div class="lab" id="tm-l"></div><div class="big" id="tm-n"></div><div class="bar"><i id="tm-b"></i></div>
@@ -532,7 +556,7 @@ function tick(){if(!T||T.paused)return;const c=T.seq[T.i];const rem=Math.max(0,M
  $('#tm-l').textContent=c.l;$('#tm-l').className='lab'+(c.prep?' prep':'');
  $('#tm-n').textContent=rem>=60?fmtDur(rem):rem;$('#tm-n').className='big'+(c.prep?' prep':'');
  $('#tm-b').style.width=Math.round(T.i/T.seq.length*100)+'%'}
-function finish(){stopTimer();$('#tm').innerHTML='<div class="timer"><h3>Geschafft</h3><p class="msg">Alle Sätze sind abgehakt und gespeichert.</p></div>'}
+function finish(){const cb=T&&T.done;stopTimer();if(cb)return cb();$('#tm').innerHTML='<div class="timer"><h3>Geschafft</h3><p class="msg">Alle Sätze sind abgehakt und gespeichert.</p></div>'}
 function stopTimer(){if(T){clearInterval(T.iv);T=null}try{WL&&WL.release();WL=null}catch(e){}}
 
 /* --- Edit exercise --- */
@@ -565,6 +589,21 @@ function openEdit(id){const isNew=!id,e=isNew?{id:uid(),name:'',group:'Kraft',ki
 }
 
 /* --- Bindings --- */
+function openRunTimer(){const t=today(),cp=curPlan(t);if(!cp||!cp.next){go('laufen');return}const x=cp.next,idx=cp.done;
+ open(`<div class="row"><h2>Lauf · Woche ${cp.w}</h2><button class="ghost" data-close="1">Schließen</button></div>
+ <p class="meta">Einheit ${idx+1} von ${cp.ss.length}: <b>${sTxt(x)}</b> · ${Math.round(sTotal(x)/60)} min</p>
+ <div id="tm"></div>
+ <form id="frt" class="card" style="margin-top:12px"><h3>Danach eintragen</h3><p class="meta">Strecke und Zeit von der Uhr abtippen.</p>
+ <div class="grid2"><div><label for="rt-km">Strecke (km)</label><input id="rt-km" inputmode="decimal" placeholder="z. B. 3,8"></div><div><label for="rt-time">Zeit (mm:ss)</label><input id="rt-time" inputmode="numeric" value="${fmtDur(sTotal(x))}"></div></div>
+ <p class="meta" id="rt-msg"></p><div class="row btns"><button class="acc" type="submit">Lauf speichern</button></div></form>`);
+ const seq=[{l:'Bereit machen',n:10,prep:true}];
+ if(x.d)seq.push({l:'Dauerlauf',n:x.d});else for(let i=1;i<=x.n;i++){seq.push({l:`Laufen ${i} von ${x.n}`,n:x.r});if(i<x.n)seq.push({l:'Gehen',n:x.w,prep:true})}
+ const st=document.createElement('button');st.type='button';st.className='acc wide';st.textContent='Timer starten';st.style.marginTop='12px';$('#tm').appendChild(st);
+ st.addEventListener('click',()=>runSeq(seq,()=>{$('#tm').innerHTML='<div class="timer"><h3>Geschafft!</h3><p class="msg">Trag jetzt noch Strecke und Zeit ein.</p></div>';$('#rt-km').focus()}));
+ $('#frt').addEventListener('submit',ev=>{ev.preventDefault();const km=num($('#rt-km').value),secs=parseTime($('#rt-time').value);
+  if(!(km>0)||!(secs>0)){$('#rt-msg').textContent='Bitte Strecke und Zeit eingeben.';return}
+  S.runs.push({id:uid(),date:t,ts:Date.now(),km,secs,note:`Plan W${cp.w} · E${idx+1}`});save();close()});
+}
 function bindRun(){const f=$('#frun');
  const upd=()=>{const km=num($('#r-km').value),s=parseTime($('#r-time').value);$('#r-pace').textContent='Pace: '+fmtPace(s,km)};
  $('#r-km').addEventListener('input',upd);$('#r-time').addEventListener('input',upd);
@@ -575,6 +614,7 @@ function bindRun(){const f=$('#frun');
 function bindSettings(){
  $('#s-goal').addEventListener('change',e=>{S.runGoal=Math.max(1,parseInt(e.target.value)||3);save()});
  $('#s-slots').addEventListener('change',e=>{S.runSlots=e.target.value.trim();save()});
+ $('#s-pw').addEventListener('change',e=>{const n=Math.min(12,Math.max(1,parseInt(e.target.value)||1));S.planStart=addDays(wkMon(today()),-(n-1)*7);save()});
  $('#b-exp').addEventListener('click',()=>{try{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='training-sicherung-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();msg('Sicherung erstellt.')}catch(x){msg('Sichern hat hier nicht geklappt.')}});
  $('#b-imp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.ex))throw 0;S=Object.assign(seed(),d);save();render();msg('Daten wiederhergestellt.')}catch(x){msg('Die Datei konnte nicht gelesen werden.')}};r.readAsText(f)});
 }
@@ -591,6 +631,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  else if(d.vgrp!==undefined){openV.has(d.vgrp)?openV.delete(d.vgrp):openV.add(d.vgrp);render()}
  else if(d.ugrp!==undefined){openU.has(d.ugrp)?openU.delete(d.ugrp):openU.add(d.ugrp);render()}
  else if(d.grp!==undefined){openG.has(d.grp)?openG.delete(d.grp):openG.add(d.grp);saveOpen();render()}
+ else if(d.runtimer)openRunTimer();
  else if(d.stat)openStats(d.stat);
  else if(d.rng){rng=d.rng;off=0;render()}
  else if(d.off){off=Math.min(0,off+(+d.off));render()}
