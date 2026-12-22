@@ -125,6 +125,16 @@ details.notes summary small{font-weight:400;color:var(--mut);font-size:14px;whit
 details.notes[open] summary small{display:none}
 details.notes textarea{margin:2px 0 4px;background:var(--card)}
 details.notes .meta{margin-bottom:12px}
+.gh2{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;align-items:center;gap:4px 10px;width:100%;margin:12px 0 0;padding:14px 16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;text-align:left;min-height:64px}
+.gh2 .gn{font:700 24px/1.1 'Barlow Condensed',Barlow,sans-serif;color:var(--acc)}
+.gh2.fin .gn{color:var(--mut)}
+.gh2 .gm{font:500 14px Barlow,sans-serif;color:var(--mut);text-align:right}
+.gh2 .chev{width:9px;height:9px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);justify-self:center;margin-top:-4px}
+.gh2[aria-expanded=true] .chev{transform:rotate(-135deg);margin-top:4px}
+.gh2 .gb{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.gh2 .gb i{display:block;height:100%;background:var(--acc)}
+.gh2.fin .gb i{background:var(--ok)}
+.gbody{padding-left:10px;border-left:3px solid var(--line);margin-left:8px}
 .up{background:color-mix(in srgb,var(--acc) 14%,var(--card));padding:10px 14px;border-radius:12px;font-weight:600;margin:10px 0}
 .upb{color:var(--acc)}
 .srow2.warm{background:repeating-linear-gradient(135deg,transparent 0 8px,color-mix(in srgb,var(--line) 45%,transparent) 8px 16px)}
@@ -229,6 +239,9 @@ if((S.mig||0)<2){const had=S.logs.length>0;
   if(S.start>D)S.start=D}
  S.mig=2;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 S.sess=S.sess||{};
+if((S.mig||0)<3){['becken','add'].forEach(id=>{const e=S.ex.find(x=>x.id==id);if(e&&!e.prep)e.prep=7});S.mig=3;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+let openG=new Set();try{const o=JSON.parse(localStorage.getItem('mt-open')||'null');if(o&&o.d==key(new Date()))openG=new Set(o.g)}catch(e){}
+const saveOpen=()=>{try{localStorage.setItem('mt-open',JSON.stringify({d:key(new Date()),g:[...openG]}))}catch(e){}};
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
 
 const sec=s=>s<60?`${s} s`:(s%60?`${Math.floor(s/60)}:${pad(s%60)} min`:`${s/60} min`);
@@ -374,7 +387,8 @@ function rHeute(){const t=today();
  return `<header class="top"><div class="row"><div><p class="sub">${dl}</p><h1>Heute</h1></div><div class="streak"><b>${streak()}</b><span>Tage am Stück</span></div></div>
  <div class="prog"><div class="row"><span><b>${done}</b> von ${list.length} Übungen erledigt</span>${list.length&&done==list.length?'<span class="ok">Alles geschafft</span>':''}</div><div class="bar"><i style="width:${pct}%"></i></div></div></header>
  ${rs?`<div class="card run ${rs.done?'done':''}"><div class="row"><div><h3>Laufen</h3><p class="meta">${rs.txt}</p></div>${rs.done?'':'<button data-go="laufen">Lauf eintragen</button>'}</div></div>`:''}
- ${list.length?groups(list).map(([g,es])=>`<h4 class="grp"><span>${esc(g)}</span><span>${es.filter(e=>doneOn(e,t)).length} von ${es.length}${(()=>{const d=dur(t+'|'+g),w=es.reduce((a,e)=>{const L=S.logs.find(l=>l.exId==e.id&&l.date==t&&real(l));return a+(L?wl(e,L):0)},0);return (d>=6e4?' · '+fmtH(d):'')+(w?' · '+fmtKg(w):'')})()}</span></h4>`+es.map(e=>card(e,t)).join('')).join(''):'<div class="card"><h3>Heute ist nichts geplant</h3><p class="meta">Neue Übungen legst du unter „Übungen“ an.</p></div>'}
+ ${list.length?groups(list).map(([g,es])=>{const n=es.filter(e=>doneOn(e,t)).length,fin=n==es.length,op=openG.has(g),d=dur(t+'|'+g),w=es.reduce((a,e)=>{const L=S.logs.find(l=>l.exId==e.id&&l.date==t&&real(l));return a+(L?wl(e,L):0)},0);
+ return `<button class="gh2 ${fin?'fin':''}" data-grp="${esc(g)}" aria-expanded="${op}"><span class="gn">${esc(g)}</span><span class="gm">${fin?'<b class="ok">Erledigt</b>':`${n} von ${es.length}`}${d>=6e4?' · '+fmtH(d):''}${w?' · '+fmtKg(w):''}</span><span class="chev"></span><span class="gb"><i style="width:${Math.round(n/es.length*100)}%"></i></span></button>`+(op?`<div class="gbody">${es.map(e=>card(e,t)).join('')}</div>`:'')}).join(''):'<div class="card"><h3>Heute ist nichts geplant</h3><p class="meta">Neue Übungen legst du unter „Übungen“ an.</p></div>'}
  ${free.length?`<div class="free"><p class="sub">Heute frei – trotzdem eintragen:</p>${free.map(e=>`<button class="chip" data-log="${esc(e.id)}">${esc(e.name)} <span class="sub">&nbsp;· ${nextTxt(e)}</span></button>`).join('')}</div>`:''}`}
 
 function rLaufen(){const t=today(),wk=weekKeys(t),planned=new Set(parseSlots().flat());
@@ -430,7 +444,7 @@ function openLog(id){const e=S.ex.find(x=>x.id==id);if(!e)return;const t=today()
  const hist=S.logs.filter(l=>l.exId==id&&l.date<t).slice(-8).reverse();
  const vars=[...new Set(S.logs.filter(l=>l.exId==id).map(l=>l.variant).concat(e.variant).filter(Boolean))];
  const loads=[...new Set(S.logs.filter(l=>l.exId==id).flatMap(l=>rowsOf(e,l).map(r=>r.w)).concat(e.load).filter(Boolean))];
- const L=S.logs.find(l=>l.exId==id&&l.date==t),done=L?rowsOf(e,L):[],R=L?rowsOf(e,L,true).filter(r=>r.warm).map(r=>({s:0,warm:true,v:r.v,w:r.w||'',ok:true})):[];
+ const L=S.logs.find(l=>l.exId==id&&l.date==t),done=L?rowsOf(e,L):[],pw0=S.logs.filter(l=>l.exId==id&&l.date<t).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts).pop(),R=L?rowsOf(e,L,true).filter(r=>r.warm).map(r=>({s:0,warm:true,v:r.v,w:r.w||'',ok:true})):pw0?rowsOf(e,pw0,true).filter(r=>r.warm).map(r=>({s:0,warm:true,v:r.v,w:r.w||'',ok:false})):[];
  const n=Math.max(e.sets,...done.map(r=>r.s),0),prev=lastLog(e,t),pr=prev?rowsOf(e,prev):[],pre=s=>e.rmax?((pr.find(r=>r.s==s)||{}).v||e.rmin):e.val;
  for(let s=1;s<=n;s++){const d=done.find(r=>r.s==s);R.push(d?{s,v:d.v,w:d.w||'',ok:true}:{s,v:pre(s),w:e.load||'',ok:false})}
  const u=e.kind=='hold'?'Sek.':(e.unit||'Wdh.'),pv=e.rmax?e.rmin+'–'+e.rmax:e.val,pw=e.load||'';
@@ -475,7 +489,7 @@ function beep(f,d){try{AC=AC||new (window.AudioContext||window.webkitAudioContex
 function startTimer(e,R){stopTimer();
  const rows=R.filter(r=>parseInt(r.v)>0&&!r.ok),sets=R.filter(r=>!r.warm).length,seq=[];
  if(!rows.length)return;
- rows.forEach(r=>{const sds=e.sides?['links','rechts']:[''];sds.forEach((sd,j)=>{seq.push({l:'Bereit machen'+(sd?' · '+sd:''),n:5,prep:true});seq.push({l:`${r.warm?'Aufwärmen':'Satz '+r.s+' von '+sets}${sd?' · '+sd:''}${r.w?' · '+r.w:''}`,n:parseInt(r.v),row:j==sds.length-1?r:null})})});
+ rows.forEach(r=>{const sds=e.sides?['links','rechts']:[''];sds.forEach((sd,j)=>{seq.push({l:'Bereit machen'+(sd?' · '+sd:''),n:e.prep||5,prep:true});seq.push({l:`${r.warm?'Aufwärmen':'Satz '+r.s+' von '+sets}${sd?' · '+sd:''}${r.w?' · '+r.w:''}`,n:parseInt(r.v),row:j==sds.length-1?r:null})})});
  T={seq,i:0,end:Date.now()+seq[0].n*1000,paused:false,left:0,lb:null};
  beep(660,.05);
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>WL=w).catch(()=>{})}catch(x){}
@@ -508,6 +522,7 @@ function openEdit(id){const isNew=!id,e=isNew?{id:uid(),name:'',group:'Kraft',ki
  <div><label for="e-sets">Sätze</label><input id="e-sets" type="number" inputmode="numeric" min="1" value="${e.sets}"></div></div>
  <div class="grid2"><div><label for="e-val" id="e-vall">${e.kind=='hold'?'Sekunden':'Wiederholungen'}</label><input id="e-val" inputmode="numeric" value="${e.rmax?e.rmin+'-'+e.rmax:e.val}" placeholder="z. B. 10 oder 8-12"></div>
  <div><label class="check" style="margin-top:34px"><input type="checkbox" id="e-sides" ${e.sides?'checked':''}> je Seite</label></div></div>
+ <div id="e-prepw"><label for="e-prep">Wechselzeit im Timer (Sek.)</label><input id="e-prep" type="number" inputmode="numeric" min="0" max="60" value="${e.prep||5}"></div>
  <div class="grid2"><div><label for="e-load">Gewicht / Band</label><input id="e-load" value="${esc(e.load)}"></div><div><label for="e-var">Variante</label><input id="e-var" value="${esc(e.variant)}"></div></div>
  <label for="e-rh">Wie oft?</label><select id="e-rh"><option value="daily" ${r.type=='daily'?'selected':''}>Täglich</option><option value="every" ${r.type=='every'?'selected':''}>Alle paar Tage</option><option value="week" ${r.type=='week'?'selected':''}>x-mal pro Woche</option><option value="weekdays" ${r.type=='weekdays'?'selected':''}>Feste Wochentage</option></select>
  <div id="e-everyw"><label for="e-n" id="e-nl">Alle wie viele Tage?</label><input id="e-n" type="number" inputmode="numeric" min="1" value="${r.n||(r.type=='week'?3:2)}"><label class="check" id="e-avw"><input type="checkbox" id="e-av" ${r.avoidRun?'checked':''}> Nicht an Lauftagen (höchstens 1 Tag später)</label></div>
@@ -515,10 +530,10 @@ function openEdit(id){const isNew=!id,e=isNew?{id:uid(),name:'',group:'Kraft',ki
  <label for="e-note">Notizen &amp; Einstellungen</label><textarea id="e-note">${esc(e.note)}</textarea>
  <div class="row btns">${isNew?'':'<button type="button" class="ghost" id="e-del">Löschen</button>'}<button class="acc" type="submit">Speichern</button></div>
  </form>`);
- const sync=()=>{const t=$('#e-rh').value;$('#e-everyw').hidden=t!='every'&&t!='week';$('#e-nl').textContent=t=='week'?'Wie oft pro Woche?':'Alle wie viele Tage?';$('#e-daysw').hidden=t!='weekdays';$('#e-avw').hidden=t!='every';$('#e-vall').textContent=$('#e-kind').value=='hold'?'Sekunden':'Wiederholungen (z. B. 8-12)'};
+ const sync=()=>{const t=$('#e-rh').value;$('#e-everyw').hidden=t!='every'&&t!='week';$('#e-nl').textContent=t=='week'?'Wie oft pro Woche?':'Alle wie viele Tage?';$('#e-daysw').hidden=t!='weekdays';$('#e-avw').hidden=t!='every';$('#e-prepw').hidden=$('#e-kind').value!='hold';$('#e-vall').textContent=$('#e-kind').value=='hold'?'Sekunden':'Wiederholungen (z. B. 8-12)'};
  $('#e-rh').addEventListener('change',sync);$('#e-kind').addEventListener('change',sync);sync();
  $('#fed').addEventListener('submit',ev=>{ev.preventDefault();const t=$('#e-rh').value;
-  Object.assign(e,{name:$('#e-name').value.trim()||'Übung',group:$('#e-grp').value.trim()||'Übungen',kind:$('#e-kind').value,sets:Math.max(1,parseInt($('#e-sets').value)||1),val:Math.max(1,parseInt($('#e-val').value)||1),unit:e.unit,sides:$('#e-sides').checked,load:$('#e-load').value.trim(),variant:$('#e-var').value.trim(),note:$('#e-note').value.trim(),
+  Object.assign(e,{name:$('#e-name').value.trim()||'Übung',group:$('#e-grp').value.trim()||'Übungen',kind:$('#e-kind').value,sets:Math.max(1,parseInt($('#e-sets').value)||1),val:Math.max(1,parseInt($('#e-val').value)||1),unit:e.unit,prep:Math.min(60,Math.max(0,parseInt($('#e-prep').value)||5)),sides:$('#e-sides').checked,load:$('#e-load').value.trim(),variant:$('#e-var').value.trim(),note:$('#e-note').value.trim(),
    rh:t=='every'?{type:'every',n:Math.max(1,parseInt($('#e-n').value)||2),avoidRun:$('#e-av').checked}:t=='week'?{type:'week',n:Math.min(7,Math.max(1,parseInt($('#e-n').value)||3))}:t=='weekdays'?{type:'weekdays',days:[...document.querySelectorAll('#e-daysw input:checked')].map(i=>+i.value)}:{type:'daily'}});
   {const m=$('#e-val').value.match(/^\s*(\d+)\s*[-–]\s*(\d+)\s*$/);if(m&&$('#e-kind').value=='reps'){e.rmin=Math.min(+m[1],+m[2]);e.rmax=Math.max(+m[1],+m[2]);e.val=e.rmin}else{delete e.rmin;delete e.rmax}if(!e.unit)delete e.unit}
   if(isNew)S.ex.push(e);save();close()});
@@ -549,6 +564,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
  else if(d.edit)openEdit(d.edit);
  else if(d.new)openEdit(null);
  else if(d.close)close();
+ else if(d.grp!==undefined){openG.has(d.grp)?openG.delete(d.grp):openG.add(d.grp);saveOpen();render()}
  else if(d.stat)openStats(d.stat);
  else if(d.rng){rng=d.rng;off=0;render()}
  else if(d.off){off=Math.min(0,off+(+d.off));render()}
